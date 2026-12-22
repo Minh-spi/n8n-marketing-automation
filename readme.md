@@ -1,71 +1,102 @@
-# Hệ thống Marketing Automation theo Hành vi Khách hàng (`n8n`)
+# Hệ thống Marketing Automation dựa trên Hành vi Khách hàng (`n8n`)
 
-Workflow tự động hóa chăm sóc khách hàng qua email cá nhân hóa dựa trên hành vi truy cập website (xem bài viết, xem sản phẩm, thêm vào giỏ hàng, mua hàng), xây dựng trên **n8n**, **Google Sheets**, **JavaScript** và **Gmail API**.
+Dự án xây dựng hệ thống tự động hóa chăm sóc khách hàng qua email cá nhân hóa dựa trên hành vi truy cập website (đọc tin tức công nghệ, xem sản phẩm, thêm vào giỏ hàng, mua hàng), sử dụng **n8n**, **Google Sheets**, **JavaScript** và **Gmail API**.
 
-> Đồ án học phần Quản trị quan hệ khách hàng (`COM3003_49K29.1`, **02/2026**) — Nhóm 1.1, **Đại học Kinh tế – Đại học Đà Nẵng**. Mô phỏng bối cảnh bán lẻ công nghệ (Phone & Laptop).
+- **Bối cảnh:** Đồ án cá nhân trong học phần Quản trị quan hệ khách hàng (`02/2026`) — Đại học Kinh tế – Đại học Đà Nẵng.
+- **Tài nguyên:** [Workflow JSON (WF\_final\_sanitized.json)](https://www.google.com/search?q=.%2FWF_final_sanitized.json) · [Dữ liệu mẫu (Google Sheets)](https://docs.google.com/spreadsheets/d/1Lge3TKxEGNESpq1roY3q5vlTLnzKpRkRyvjRWLUUu_o/edit)
 
-## 1. Vấn đề & Giải pháp
+## 1. Bối cảnh & Vấn đề Doanh nghiệp
 
-- **Vấn đề:** Doanh nghiệp chỉ ghi nhận dữ liệu giao dịch đã hoàn tất, bỏ lỡ hành vi tìm hiểu trước khi mua (đọc bài đánh giá, xem sản phẩm, bỏ giỏ hàng), dẫn đến tương tác đại trà và kém hiệu quả.
-- **Giải pháp:** Kết nối nhật ký hành vi từ website (giả lập trên Google Sheets) vào **n8n** để lọc phiên truy cập chất lượng, so khớp sản phẩm tương tự theo `Tags`, áp dụng quy tắc chống gửi trùng/spam và gửi email HTML cá nhân hóa kèm mã giảm giá và tracking pixel mở thư.
+Dự án mô phỏng một doanh nghiệp bán lẻ thiết bị công nghệ đa kênh (đặc điểm tương tự **FPT Shop**), tập trung vào 2 ngành hàng giá trị cao là **Phone** và **Laptop**. Website không chỉ bán hàng mà còn là kênh cung cấp bài đánh giá, so sánh cấu hình và tư vấn chọn thiết bị.
 
-## 2. Kiến trúc & Luồng xử lý
+Tuy nhiên, hệ thống dữ liệu hiện hữu gặp 3 hạn chế lớn:
+1. **Khó nhận diện nhu cầu sớm:** Chỉ ghi nhận khách hàng khi đã hoàn tất giao dịch hoặc để lại thông tin liên hệ, bỏ qua giai đoạn tìm hiểu thông tin trước mua.
+2. **Chưa thể cá nhân hóa tương tác:** Hoạt động chăm sóc còn đại trà, chưa phản ánh mối quan tâm thực tế của từng người dùng tại thời điểm cân nhắc.
+3. **Dữ liệu website chưa được khai thác:** Lượt xem bài viết/sản phẩm chỉ dừng ở mức hiển thị, chưa được chuyển hóa thành tín hiệu phục vụ giữ chân và chuyển đổi.
 
+## 2. Mục tiêu Chiến dịch & Khách hàng Mục tiêu
+
+- **Mục tiêu:**
+  - Tăng tỷ lệ chuyển đổi từ người truy cập thành khách hàng tiềm năng thông qua tiếp cận đúng nội dung đang quan tâm.
+  - Cá nhân hóa thông điệp theo hành vi hiện tại thay vì chỉ dựa vào lịch sử giao dịch cũ.
+  - Tối ưu chi phí marketing nhờ tận dụng dữ liệu nội dung sẵn có, giảm phụ thuộc quảng cáo bám đuổi.
+  - Cải thiện trải nghiệm khách hàng bằng tương tác đúng ngữ cảnh, đúng tần suất.
+- **Chân dung khách hàng mục tiêu:** Người dùng đang ở giai đoạn tìm hiểu hoặc cân nhắc (đọc bài đánh giá/so sánh/tư vấn, xem trang chi tiết sản phẩm hoặc đã thêm giỏ hàng nhưng chưa thanh toán) đối với các dòng sản phẩm Điện thoại và Laptop.
+
+## 3. Kiến trúc Hệ thống & Lựa chọn Công nghệ
+
+Hệ thống được thiết kế theo mô hình **3 lớp**:
+- **Lớp Thu thập (Data Layer):** Ghi nhận hành vi người dùng từ website và lưu trữ tập trung trên 4 bảng Google Sheets.
+- **Lớp Xử lý (Logic Layer – `n8n`):** Điều phối luồng dữ liệu, lọc nhiễu, so khớp sản phẩm theo `Tags`, kiểm soát quy tắc chống spam và phân nhánh kịch bản bằng node JavaScript.
+- **Lớp Tương tác (Interaction Layer):** Gửi email HTML cá nhân hóa qua Gmail API, nhúng **Tracking Pixel** (webhook) để theo dõi lượt mở thư và đồng bộ ngược trạng thái về Google Sheets.
+
+### Vì sao chọn `n8n`?
+- **Linh hoạt Low-code:** Cho phép viết mã **JavaScript** trực tiếp trong node `Code` để xử lý thuật toán đặc thù (chấm điểm tương đồng `Tags`, `Purchase Reset`, `Cooldown 24h`).
+- **Trực quan & dễ debug:** Hiển thị rõ dữ liệu đầu ra tại từng node, hỗ trợ xử lý theo lô (batch processing) tốt.
+- **Tối ưu chi phí:** Hỗ trợ self-host mã nguồn mở (fair-code), dễ dàng thử nghiệm và mở rộng.
+
+## 4. Thiết kế Cơ sở Dữ liệu (4 bảng Google Sheets)
+
+Dữ liệu mẫu tái tạo chuẩn theo cấu trúc workflow: [Du_Lieu_Mau_n8n_Marketing_Automation](https://docs.google.com/spreadsheets/d/1Lge3TKxEGNESpq1roY3q5vlTLnzKpRkRyvjRWLUUu_o/edit).
+
+| Bảng | Các cột dữ liệu | Khóa & Vai trò nghiệp vụ |
+|---|---|---|
+| **`USER`** | `UserID`, `User_email`, `Name`, `Gender`, `Last_Sent` | Khóa chính `UserID`. Cá nhân hóa tên/xưng hô (Anh/Chị); `Last_Sent` là chốt chặn kiểm soát **Cooldown 24h**. |
+| **`PRODUCT`** | `Name`, `Product_URL`, `Category`, `Tags`, `Price_Original`, `Price_Sale`, `Discount_Text`, `Link ảnh` | Kho sản phẩm (`Phone` / `Laptop`). `Tags` phục vụ tính điểm tương đồng; giá gốc/giảm và ảnh dựng thẳng vào email HTML. |
+| **`CONTENT`** | `ContentID`, `Content_URL`, `Title`, `Content_Type`, `Category`, `Tags`, `Link ảnh` | Bài viết (`Review`, `Comparison`, `Tips`, `News`). Dùng `Category` và `Tags` để chuyển đổi người đọc tin tức sang sản phẩm tương ứng. |
+| **`TRACKING`** | `LogID`, `Timestamp`, `UserID`, `Action`, `Object_Type`, `Object_URL`, `Time (s)`, `Scroll (%)`, `Status` | Khóa chính `LogID`, khóa phụ `UserID`. Ghi nhận `View`, `Add_cart`, `Purchase`, độ sâu tương tác và cờ `Status` (`Done`) chống xử lý lặp. |
+
+## 5. Quy trình Vận hành Kỹ thuật (7 bước)
+
+![Giao diện và kết quả chạy thử Workflow n8n](./screenshot.png)
 ```mermaid
 flowchart LR
-    A["Schedule Trigger"] --> B["Google Sheets (4 tab)<br/>User · Product · Content · Tracking"]
-    B --> C["Filter1<br/>Time > 60s · Scroll > 30% · Status rỗng"]
-    C --> D["Code (JavaScript)<br/>Gom UserID · Purchase Reset<br/>Cooldown 24h · Tag Matching Top 3"]
-    D --> E["Filter<br/>skip_mail = false"]
-    E --> F["Gmail API<br/>Gửi email HTML + Webhook pixel"]
-    E --> G["Split Out<br/>Cập nhật Last_Sent (User)<br/>& Status = Done (Tracking)"]
+    A["1. Schedule Trigger"] --> B["2. Đọc 4 bảng<br/>Google Sheets"]
+    B --> C["3. Filter1<br/>Status rỗng · Time > 60s<br/>Scroll > 30%"]
+    C --> D["4. JavaScript Node<br/>Gom UserID · Purchase Reset<br/>Cooldown 24h · Tag Matching"]
+    D --> E["5. Filter2<br/>skip_mail = false"]
+    E --> F["6. Gmail API<br/>Email HTML + Tracking pixel"]
+    E --> G["7. Split Out & Update<br/>Last_Sent & Status = Done"]
 ```
 
-### Quy tắc nghiệp vụ chính trong node JavaScript
-- **Lọc hành vi chất lượng (`Filter1`):** Chỉ xử lý dòng chưa quét (`Status` rỗng) có thời gian xem **`> 60s`** và cuộn trang **`> 30%`**.
-- **Purchase Reset:** Nếu khách hàng đã `Purchase` trong đợt dữ liệu, bỏ qua các hành vi trước thời điểm mua để tránh gửi nhắc nhở sai ngữ cảnh.
-- **Cooldown 24h:** Kiểm tra cột `Last_Sent` ở bảng `User` để đảm bảo mỗi khách hàng không nhận quá 1 email trong 24 giờ.
-- **Phân nhánh kịch bản & gợi ý:**
-  - `ABANDONED_CART` (ưu tiên khi có `Add_cart`): nhắc quay lại giỏ hàng kèm voucher.
-  - `RECOMMENDATION` (khi xem `Product`/`Content` thuộc nhóm `Phone` hoặc `Laptop`): gợi ý **Top 3 sản phẩm cùng danh mục** có số lượng `Tags` trùng khớp cao nhất.
-- **Theo dõi mở thư:** Nhúng pixel `<img src="https://YOUR_N8N_DOMAIN/webhook/track-email-open?..." />` trong template email HTML.
+1. **Schedule Trigger:** Khởi chạy workflow tự động theo chu kỳ (24 giờ) để xử lý hành vi mới theo lô (batch processing).
+2. **Thu thập dữ liệu:** Đọc song song 4 bảng `User`, `Product`, `Content`, `Tracking` từ Google Sheets.
+3. **Lọc hành vi hợp lệ (`Filter1`):** Chỉ giữ dòng chưa xử lý (`Status` rỗng) có thời gian xem **`> 60 giây`** và độ cuộn trang **`> 30%`** để loại bỏ lượt thoát sớm.
+4. **Phân tích hành vi & xử lý logic (`Code in JavaScript`):**
+   - Gom nhóm hành vi theo `UserID` và sắp xếp theo thời gian `Timestamp`.
+   - **Purchase Reset:** Nếu có hành vi `Purchase`, chỉ giữ lại các hành động phát sinh *sau* lần mua cuối để tránh gửi email nhắc sai ngữ cảnh.
+   - **Cooldown 24h:** Đối chiếu `Last_Sent` với thời điểm hiện tại để chặn spam (tối đa 1 email / 24 giờ / khách hàng).
+   - **Ưu tiên kịch bản:** `Purchase` → dừng nhắc; `Add_cart` → phục hồi giỏ hàng; `View` → gợi ý sản phẩm.
+   - **Thuật toán Tag Matching:** So khớp `Tags` giữa bài viết/sản phẩm đã xem với kho hàng cùng danh mục (`Phone`/`Laptop`), chọn **Top 3 sản phẩm** có điểm tương đồng cao nhất.
+5. **Lọc lần cuối (`Filter2`):** Loại bỏ bản ghi thiếu email hoặc đang trong thời gian chờ (`skip_mail = false`).
+6. **Gửi email tự động (Gmail API):** Render email HTML động gồm lời chào cá nhân hóa, sản phẩm chính, giá gốc/giá giảm, hình ảnh, mã giảm giá, **3 sản phẩm gợi ý** và **Tracking Pixel** qua webhook n8n.
+7. **Cập nhật ngược trạng thái (`Split Out`):** Ghi thời điểm `Last_Sent` vào bảng `USER` và đánh dấu `Status = Done` ở bảng `TRACKING` để khép kín vòng lặp dữ liệu.
 
-## 3. Cấu trúc cơ sở dữ liệu (Google Sheets)
+### Kết quả chạy thử thực tế trên `n8n`
 
-| Tab | Các cột chính | Vai trò |
-|---|---|---|
-| `User` | `UserID`, `User_email`, `Name`, `Gender`, `Last_Sent` | Định danh khách hàng & kiểm soát Cooldown 24h |
-| `Product` | `Name`, `Product_URL`, `Category`, `Tags`, `Price_Original`, `Price_Sale`, `Discount_Text`, `Link ảnh` | Kho sản phẩm (`Phone`/`Laptop`) để so khớp gợi ý |
-| `Content` | `ContentID`, `Content_URL`, `Title`, `Content_Type`, `Category`, `Tags`, `Link ảnh` | Bài viết công nghệ dùng chuyển đổi người đọc sang sản phẩm |
-| `Tracking` | `LogID`, `Timestamp`, `UserID`, `Action`, `Object_Type`, `Object_URL`, `Time (s)`, `Scroll (%)`, `Status` | Nhật ký hành vi (`View`, `Add_cart`, `Purchase`) & trạng thái quét (`Done`) |
 
-- **Dữ liệu mẫu (Google Sheets):** [Du_Lieu_Mau_n8n_Marketing_Automation](https://docs.google.com/spreadsheets/d/1Lge3TKxEGNESpq1roY3q5vlTLnzKpRkRyvjRWLUUu_o/edit) *(gồm sẵn 6 khách hàng, 9 sản phẩm, 4 bài viết và 8 dòng log kiểm thử đủ mọi nhánh).*
 
-## 4. Cấu trúc repository đề xuất
+*Kết quả thực thi trên dữ liệu giả lập (4 bảng Google Sheets):*
+- **Đầu vào:** `Get_Users` (**6** khách hàng) · `Get_Products` (**9** sản phẩm) · `Get_Content` (**4** bài viết) · `Get_Tracking` (**8** dòng log hành vi).
+- **Lọc nhiễu (`Filter1`):** Giữ **7/8** dòng hợp lệ (`Time > 60s`, `Scroll > 30%`, `Status` rỗng) — loại 1 lượt thoát sớm.
+- **Xử lý logic (`Code in JavaScript1` → `Filter`):** Gom thành **5** khách hàng duy nhất, loại 2 trường hợp không gửi (*Purchase Reset* & *Cooldown 24h*), giữ lại **3** khách hàng đủ điều kiện.
+- **Đầu ra:** Gửi thành công **3 email HTML cá nhân hóa** qua Gmail API (`Send a message`), đồng thời qua `Split Out` cập nhật `Last_Sent` và đánh dấu `Status = Done` cho **4 dòng log** liên quan trên Google Sheets.
 
-```text
-n8n-marketing-automation/
-├── WF_final_sanitized.json     # Workflow n8n đã loại bỏ thông tin nhạy cảm
-├── screenshot.png              # Ảnh chụp canvas workflow trên n8n (tự thêm sau khi import)
-├── report/                     # Báo cáo toàn văn PDF (tùy chọn)
-└── README.md
-```
+## 6. Kịch bản Tự động hóa Triển khai
 
-## 5. Cách import & chạy thử
+- **Kịch bản 1 — Gợi ý sản phẩm từ hành vi đọc nội dung (`RECOMMENDATION`):** Khi khách hàng đọc bài viết hoặc xem sản phẩm (chưa mua), hệ thống phân tích `Tags` và gửi email giới thiệu đúng sản phẩm mục tiêu kèm Top 3 sản phẩm liên quan cùng ngành hàng.
+- **Kịch bản 2 — Phục hồi giỏ hàng bỏ quên (`ABANDONED_CART`):** Khi khách hàng thêm sản phẩm vào giỏ (`Add_cart`) nhưng chưa thanh toán, hệ thống gửi email nhắc nhở kèm hình ảnh sản phẩm và **voucher giảm thêm 5%** (`FPTSAVE5`). Nếu phát hiện đã mua hàng (`Purchase`), kịch bản tự động dừng.
 
-1. Tạo bản sao Google Sheet mẫu ở trên và đổi `User_email` ở tab `User` sang email test của bạn.
-2. Mở n8n (Cloud hoặc self-hosted `npx n8n`), chọn **Workflows → Import from File → `WF_final_sanitized.json`**.
-3. Kết nối tài khoản OAuth2 cho các node **Google Sheets** (`YOUR_GOOGLE_SHEETS_CREDENTIAL_ID`) và **Gmail** (`YOUR_GMAIL_CREDENTIAL_ID`), chọn lại Spreadsheet của bạn (`YOUR_GOOGLE_SHEET_ID`).
-4. Nếu dùng tính năng tracking mở email, thay `YOUR_N8N_DOMAIN` trong HTML của node **Send a message** bằng URL n8n của bạn (hoặc bỏ thẻ `<img>` pixel nếu chỉ test cục bộ).
-5. Chạy thử **Execute Workflow** và kiểm tra kết quả gửi email, cột `Last_Sent` (tab `User`) và `Status = Done` (tab `Tracking`).
+## 7. Kết quả, Giá trị Thực tiễn & Hướng Phát triển
 
-## 6. Vai trò của tôi (Nguyễn Văn Minh)
+### Kết quả đạt được & Giá trị
+- **Tự động hóa cá nhân hóa hoàn toàn:** Chuyển từ tiếp thị "gửi đồng loạt" sang phản hồi đúng nhu cầu và ngữ cảnh của từng cá nhân.
+- **Kiểm soát trải nghiệm khách hàng chặt chẽ:** Hệ thống biết "im lặng đúng lúc" nhờ cơ chế **Purchase Reset** và **Cooldown 24h**.
+- **Tiết kiệm nguồn lực & dễ mở rộng:** Giảm thao tác lọc/gửi email thủ công; kiến trúc dạng mô-đun thuận tiện tích hợp thêm các kênh như Zalo ZNS, Telegram hoặc SMS.
 
-- Lên kế hoạch và theo dõi tiến độ thực hiện của nhóm (5 thành viên).
-- Thiết kế và chuẩn hóa cơ sở dữ liệu 4 bảng trên Google Sheets (`User`, `Product`, `Content`, `Tracking`).
-- Phụ trách thiết kế **Kiến trúc hệ thống** (Data Layer → Logic Layer → Interaction Layer), viết báo cáo mục Cơ sở dữ liệu & Kiến trúc hệ thống và tổng hợp định dạng báo cáo cuối cùng.
+### Hạn chế & Hướng phát triển
+- **Hạn chế hiện tại:** Dữ liệu kiểm thử mang tính giả lập (chưa đo trực tiếp tỷ lệ click/chuyển đổi thực tế); chưa kết nối Email Service Provider (ESP) chuyên dụng; `Schedule Trigger` ở bản dùng thử có giới hạn chạy real-time.
+- **Bài học kinh nghiệm:** Độ sạch và tính nhất quán của dữ liệu (`Product_URL`, `Content_URL`, `Category`, `Tags`) quyết định trực tiếp độ chính xác của thuật toán gợi ý.
+- **Hướng phát triển:** Tích hợp **Machine Learning** dự đoán thời điểm khách hàng dễ chốt đơn nhất và triển khai **A/B Testing** tự động cho các mẫu email HTML.
 
-## 7. Lưu ý bảo mật & giới hạn
-
-- File `WF_final_sanitized.json` đã được xóa bỏ Google Sheet ID thật, Credential ID, Webhook ID và domain n8n cá nhân.
-- Toàn bộ dữ liệu hành vi, khách hàng và sản phẩm trong file mẫu là **dữ liệu giả lập** phục vụ mục đích học tập và kiểm thử.
+**Công nghệ:** `n8n` · `Google Sheets` · `JavaScript` · `Gmail API` · `Webhook` · `HTML Email`
