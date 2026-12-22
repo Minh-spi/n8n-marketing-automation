@@ -1,0 +1,653 @@
+{
+  "name": "Marketing Automation - Behavioral Email (n8n)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {}
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -304,
+        208
+      ],
+      "id": "ee2c9ab9-358e-4417-92b9-11c64d611b77",
+      "name": "Schedule Trigger",
+      "executeOnce": false,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Du_Lieu_Mau_n8n_Marketing_Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 617221542,
+          "mode": "list",
+          "cachedResultName": "Tracking",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        416
+      ],
+      "id": "0e2ee67d-6e1f-47d5-8b63-d4bccd1ef369",
+      "name": "Get_Tracking",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Du_Lieu_Mau_n8n_Marketing_Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1982350212,
+          "mode": "list",
+          "cachedResultName": "Product",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        144
+      ],
+      "id": "ad1c8fe4-354b-4138-9202-385237c5d335",
+      "name": "Get_Products",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Du_Lieu_Mau_n8n_Marketing_Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "User",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        0
+      ],
+      "id": "6ecaa2f5-7574-43ae-9838-a563905f4573",
+      "name": "Get_Users",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Du_Lieu_Mau_n8n_Marketing_Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 985504673,
+          "mode": "list",
+          "cachedResultName": "Content",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        0,
+        288
+      ],
+      "id": "85ba0226-4275-47aa-9a0a-a7f54f515fc1",
+      "name": "Get_Content",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const trackingRows = $input.all(); \nconst allProducts = $items(\"Get_Products\");\nconst allContents = $items(\"Get_Content\");\nconst allUsers = $items(\"Get_Users\");\n\nconst userGroups = {};\ntrackingRows.forEach(item => {\n    const row = item.json;\n    if (!userGroups[row.UserID]) userGroups[row.UserID] = [];\n    userGroups[row.UserID].push(row);\n});\n\nconst results = [];\nconst COOLDOWN_HOURS = 24;\nconst now = new Date();\n\nfor (const userId in userGroups) {\n    let actions = userGroups[userId];\n    const userDetail = allUsers.find(u => u.json.UserID === userId);\n    if (!userDetail) continue;\n\n    // --- 1. LOGIC RESET SAU KHI MUA HÀNG (QUAN TRỌNG) ---\n    // Sắp xếp hành vi theo thời gian tăng dần\n    actions.sort((a, b) => new Date(a.Timestamp) - new Date(b.Timestamp));\n\n    // Tìm vị trí của lần Mua hàng (Purchase) cuối cùng trong mẻ dữ liệu này\n    const lastPurchaseIndex = actions.map(a => a.Action).lastIndexOf('Purchase');\n\n    if (lastPurchaseIndex !== -1) {\n        // Nếu có mua hàng, ta chỉ giữ lại những hành động diễn ra SAU dòng Purchase đó\n        // Ví dụ: L011 là Purchase, ta chỉ lấy từ L012 trở đi để xét gửi mail\n        const actionsAfterPurchase = actions.slice(lastPurchaseIndex + 1);\n        \n        if (actionsAfterPurchase.length === 0) {\n            // Nếu không có hành vi mới sau khi mua, chỉ đánh dấu \"Done\" cho tất cả và bỏ qua mail\n            results.push({\n                json: { skip_mail: true, reason: \"Already purchased, no new activity\", log_ids: actions.map(a => ({ LogID: a.LogID })) }\n            });\n            continue;\n        }\n        // Nếu có hành vi mới (như xem Samsung L012), ta dùng danh sách mới này để chạy tiếp logic gửi mail\n        actions = actionsAfterPurchase;\n    }\n\n    // --- 2. KIỂM TRA COOLDOWN (24h kể từ lần gửi mail cuối) ---\n    const lastSentDate = userDetail.json.Last_Sent ? new Date(userDetail.json.Last_Sent) : null;\n    const hoursSince = lastSentDate ? (now - lastSentDate) / 3600000 : 999;\n\n    if (hoursSince < COOLDOWN_HOURS) {\n        results.push({\n            json: { skip_mail: true, reason: \"In cooldown period\", log_ids: userGroups[userId].map(a => ({ LogID: a.LogID })) }\n        });\n        continue;\n    }\n\n    // --- 3. LOGIC CHỌN MAIL (Dựa trên danh sách actions đã lọc) ---\n    const allowedCategories = [\"Phone\", \"Laptop\"];\n    const cartAction = actions.find(a => a.Action === 'Add_cart');\n    const targetAction = cartAction || actions[actions.length - 1];\n\n    let mainItem = allProducts.find(p => p.json.Product_URL === targetAction.Object_URL)?.json \n                || allContents.find(c => c.json.Content_URL === targetAction.Object_URL)?.json;\n\n    // Lọc theo Category Phone/Laptop\n    if (!mainItem || ![\"Phone\", \"Laptop\"].includes(mainItem.Category)) {\n        results.push({\n            json: { skip_mail: true, reason: \"Wrong category or item not found\", log_ids: userGroups[userId].map(a => ({ LogID: a.LogID })) }\n        });\n        continue;\n    }\n\n    const mainTags = mainItem.Tags ? mainItem.Tags.split(',').map(t => t.trim()) : [];\n    const suggestions = allProducts\n        .filter(p => p.json.Product_URL !== targetAction.Object_URL && p.json.Category === mainItem.Category)\n        .map(p => {\n            const pTags = p.json.Tags ? p.json.Tags.split(',').map(t => t.trim()) : [];\n            const score = pTags.filter(t => mainTags.includes(t)).length;\n            return { ...p.json, score };\n        })\n        .sort((a, b) => b.score - a.score).slice(0, 3);\n\n    // --- 4. TRẢ KẾT QUẢ ---\n    results.push({\n        json: {\n            skip_mail: false,\n            email: userDetail.json.User_email || userDetail.json.Email,\n            email_type: cartAction ? \"ABANDONED_CART\" : \"RECOMMENDATION\",\n            user_name: userDetail.json.Name,\n            main_name: mainItem.Name || mainItem.Title,\n            main_url: targetAction.Object_URL,\n            main_img: mainItem[\"Link ảnh\"] || mainItem[\"Link_ảnh\"] || \"\",\n            main_price_sale: mainItem.Price_Sale || \"\",\n            main_price_old: mainItem.Price_Original || \"\",\n            main_discount: mainItem.Discount_Text || \"\",\n            s1_name: suggestions[0]?.Name || \"\",\n            s1_url: suggestions[0]?.Product_URL || \"\",\n            s1_img: suggestions[0]?.[\"Link ảnh\"] || \"\",\n            s1_price: suggestions[0]?.Price_Sale || \"\",\n            s2_name: suggestions[1]?.Name || \"\",\n            s2_url: suggestions[1]?.Product_URL || \"\",\n            s2_img: suggestions[1]?.[\"Link ảnh\"] || \"\",\n            s2_price: suggestions[1]?.Price_Sale || \"\",\n            s3_name: suggestions[2]?.Name || \"\",\n            s3_url: suggestions[2]?.Product_URL || \"\",\n            s3_img: suggestions[2]?.[\"Link ảnh\"] || \"\",\n            s3_price: suggestions[2]?.Price_Sale || \"\",\n            // Lưu ý: log_ids trả về toàn bộ ID ban đầu để update sheet Status Done\n            log_ids: userGroups[userId].map(a => ({ LogID: a.LogID })),\n            userId: userId,\n            sent_at: now.toISOString()\n        }\n    });\n}\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        416
+      ],
+      "id": "c0b6df9a-aa5f-4001-9fa9-8dd361be257d",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f63ddb30-792c-4963-8027-f1f2d2b1b30e",
+              "leftValue": "={{ $json['Time (s)'] }}",
+              "rightValue": 60,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "fa28691a-0a60-4fd9-94b4-de51d79bbbb3",
+              "leftValue": "={{ $json.Status }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "3d1cf466-c876-4147-a074-a7fdf3f3a9c1",
+              "leftValue": "={{ $json['Scroll (%)'] }}",
+              "rightValue": 30,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        416
+      ],
+      "id": "96ec1683-cd9c-401d-84a6-e8dd5646257a",
+      "name": "Filter1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0ab9ddcb-ee0c-421e-9429-c1044eab0839",
+              "leftValue": "={{ $json.skip_mail }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.3,
+      "position": [
+        768,
+        416
+      ],
+      "id": "6c51b9df-4ffc-40f5-a100-d67a6cb15b7a",
+      "name": "Filter",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "log_ids",
+        "include": "allOtherFields",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1024,
+        512
+      ],
+      "id": "784adec9-135b-45b1-ac16-eaedf6632fca",
+      "name": "Split Out",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "=[FPT Shop] {{ $json.email_type === 'ABANDONED_CART' ? `Quên gì trong giỏ kìa ${$json.user_name}!!!` : `Dành riêng cho ${$json.user_name}: ${$json.main_name}` }}",
+        "message": "=<!DOCTYPE html>\n<html>\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n  <style>\n    body { margin: 0; padding: 0; background-color: #f6f9fc; font-family: 'Helvetica Neue', Arial, sans-serif; }\n    .container { max-width: 600px; margin: 20px auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }\n    .header { background-color: #cb1c22 !important; width: 100%; padding: 0 !important; line-height: 0; overflow: hidden; }\n    .header img { width: 100%; height: auto; display: block; border: none; }\n    .content { padding: 30px 25px; text-align: center; }\n    .product-card { border: 1px solid #edf2f7; border-radius: 12px; padding: 20px; margin: 20px 0; background-color: #ffffff; }\n    .price-new { color: #cb1c22; font-size: 26px; font-weight: bold; }\n    .price-old { color: #a0aec0; text-decoration: line-through; font-size: 16px; margin-left: 10px; }\n    .btn { background-color: #cb1c22; color: #ffffff !important; padding: 16px 45px; text-decoration: none; border-radius: 50px; font-weight: bold; display: inline-block; font-size: 16px; }\n    .footer { background-color: #1a202c; padding: 30px 20px; text-align: center; color: #a0aec0; font-size: 12px; line-height: 1.6; }\n    .suggestions { background-color: #f7fafc; padding: 25px 20px; border-top: 1px solid #edf2f7; }\n    .suggest-item { display: inline-block; width: 31%; vertical-align: top; padding: 0 5px; box-sizing: border-box; }\n  </style>\n</head>\n<body>\n  <div class=\"container\">\n    <div class=\"header\">\n      <a href=\"https://fptshop.com.vn\" style=\"text-decoration: none;\">\n        <img src=\"https://homepage.momocdn.net/placebrand/momo-amazone-s3-api-250317160534-638778243340299391.jpeg\" alt=\"FPT Shop Banner\">\n      </a>\n    </div>\n\n    <div class=\"content\">\n      <h2 style=\"color: #2d3748; margin-top: 0; font-size: 24px;\">Chào {{ $json.user_name }},</h2>\n      \n      <!-- Logic hiển thị nội dung theo email_type -->\n      <p style=\"color: #4a5568; font-size: 16px; line-height: 1.6;\">\n        {{ $json.email_type === 'ABANDONED_CART' ? '🛒 Chúng tôi nhận thấy bạn vẫn còn sản phẩm tuyệt vời này trong giỏ hàng. Đừng bỏ lỡ cơ hội sở hữu ngay hôm nay!' : '✨ Có một siêu phẩm công nghệ vừa cập bến FPT Shop dành riêng cho bạn. Khám phá ngay!' }}\n      </p>\n\n      <div class=\"product-card\">\n        <a href=\"{{ $json.main_url }}\">\n          <img src=\"{{ $json.main_img }}\" width=\"320\" style=\"max-width: 100%; height: auto; border-radius: 8px;\">\n        </a>\n        <h3 style=\"color: #1a202c; font-size: 21px; margin: 15px 0; line-height: 1.4;\">{{ $json.main_name }}</h3>\n        <div style=\"margin-bottom: 25px;\">\n          <span class=\"price-new\">{{ $json.main_price_sale }}</span>\n          <span class=\"price-old\">{{ $json.main_price_old }}</span>\n          <span style=\"background: #cb1c22; color: white; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-left: 10px; vertical-align: middle;\">{{ $json.main_discount }}</span>\n        </div>\n        <a href=\"{{ $json.main_url }}\" class=\"btn\">{{ $json.email_type === 'ABANDONED_CART' ? 'QUAY LẠI GIỎ HÀNG' : 'CHỐT ĐƠN NGAY' }}</a>\n      </div>\n      \n      <!-- Voucher Area -->\n      <div style=\"border: 2px dashed #cb1c22; background: #fff5f5; padding: 20px; border-radius: 12px; margin-bottom: 20px;\">\n        <p style=\"margin: 0; color: #cb1c22; font-size: 13px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;\">Mã giảm giá đặc quyền</p>\n        <p style=\"margin: 10px 0; color: #cb1c22; font-size: 32px; font-weight: 900; letter-spacing: 4px;\">FPTSAVE5</p>\n        <p style=\"margin: 0; color: #718096; font-size: 12px;\">(Giảm thêm 5% - Áp dụng mua Online tại FPT Shop)</p>\n      </div>\n    </div>\n\n    <div class=\"suggestions\">\n      <p style=\"font-weight: bold; color: #4a5568; font-size: 13px; text-transform: uppercase; margin-bottom: 20px; text-align: center;\">Có thể bạn cũng thích</p>\n      <div style=\"text-align: center;\">\n        <div class=\"suggest-item\">\n          <a href=\"{{ $json.s1_url }}\" style=\"text-decoration: none;\">\n            <img src=\"{{ $json.s1_img }}\" width=\"100\" style=\"margin-bottom: 12px; border-radius: 8px;\">\n            <p style=\"font-size: 11px; color: #2d3748; margin: 0; height: 32px; overflow: hidden; font-weight: 600; line-height: 1.3;\">{{ $json.s1_name }}</p>\n            <p style=\"font-size: 13px; color: #cb1c22; font-weight: bold; margin-top: 8px;\">{{ $json.s1_price }}</p>\n          </a>\n        </div>\n        <div class=\"suggest-item\">\n          <a href=\"{{ $json.s2_url }}\" style=\"text-decoration: none;\">\n            <img src=\"{{ $json.s2_img }}\" width=\"100\" style=\"margin-bottom: 12px; border-radius: 8px;\">\n            <p style=\"font-size: 11px; color: #2d3748; margin: 0; height: 32px; overflow: hidden; font-weight: 600; line-height: 1.3;\">{{ $json.s2_name }}</p>\n            <p style=\"font-size: 13px; color: #cb1c22; font-weight: bold; margin-top: 8px;\">{{ $json.s2_price }}</p>\n          </a>\n        </div>\n        <div class=\"suggest-item\">\n          <a href=\"{{ $json.s3_url }}\" style=\"text-decoration: none;\">\n            <img src=\"{{ $json.s3_img }}\" width=\"100\" style=\"margin-bottom: 12px; border-radius: 8px;\">\n            <p style=\"font-size: 11px; color: #2d3748; margin: 0; height: 32px; overflow: hidden; font-weight: 600; line-height: 1.3;\">{{ $json.s3_name }}</p>\n            <p style=\"font-size: 13px; color: #cb1c22; font-weight: bold; margin-top: 8px;\">{{ $json.s3_price }}</p>\n          </a>\n        </div>\n      </div>\n    </div>\n\n    <div class=\"footer\">\n      <p style=\"margin: 0 0 8px 0; color: #ffffff; font-weight: bold;\">Hàng chính hãng 100% | Giao hàng 2H toàn quốc</p>\n      <p style=\"margin: 0 0 4px 0;\">© 2026 Công ty Cổ phần Bán lẻ Kỹ thuật số FPT.</p>\n      <p style=\"margin: 0; color: #ffffff;\">Địa chỉ: 71 Ngũ Hành Sơn, TP. Đà Nẵng</p>\n<img src=\"https://YOUR_N8N_DOMAIN/webhook/track-email-open?email={{ $json.email }}&type={{ $json.email_type }}\" width=\"1\" height=\"1\" style=\"display:none !important;\" />\n    </div>\n  </div>\n</body>\n</html>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1024,
+        336
+      ],
+      "id": "fbc12e71-785a-446f-9061-366fec0f703b",
+      "name": "Send a message",
+      "webhookId": "YOUR_WEBHOOK_ID",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail OAuth2 account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Du_Lieu_Mau_n8n_Marketing_Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "User",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Last_Sent": "={{ $json.sent_at }}",
+            "User_email": "={{ $json.email }}"
+          },
+          "matchingColumns": [
+            "User_email"
+          ],
+          "schema": [
+            {
+              "id": "UserID",
+              "displayName": "UserID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "User_email",
+              "displayName": "User_email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Gender",
+              "displayName": "Gender",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Last_Sent",
+              "displayName": "Last_Sent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1296,
+        512
+      ],
+      "id": "05f78dab-55f6-4284-861f-74c7f442b287",
+      "name": "Ghi lại thời gian gửi",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Du_Lieu_Mau_n8n_Marketing_Automation",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 617221542,
+          "mode": "list",
+          "cachedResultName": "Tracking",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/YOUR_GOOGLE_SHEET_ID/edit"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "LogID": "={{ $('Split Out').item.json.log_ids.LogID }}",
+            "Status": "Done"
+          },
+          "matchingColumns": [
+            "LogID"
+          ],
+          "schema": [
+            {
+              "id": "LogID",
+              "displayName": "LogID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "UserID",
+              "displayName": "UserID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Action",
+              "displayName": "Action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Object_Type",
+              "displayName": "Object_Type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Object_URL",
+              "displayName": "Object_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Time (s)",
+              "displayName": "Time (s)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Scroll (%)",
+              "displayName": "Scroll (%)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1552,
+        512
+      ],
+      "id": "a6a60307-4794-48b5-81b8-c3408a35149a",
+      "name": "Đánh dấu đã quét",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get_Users",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get_Products",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get_Content",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get_Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get_Tracking": {
+      "main": [
+        [
+          {
+            "node": "Filter1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Ghi lại thời gian gửi",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ghi lại thời gian gửi": {
+      "main": [
+        [
+          {
+            "node": "Đánh dấu đã quét",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "dynamic",
+    "timezone": "Asia/Vientiane",
+    "callerPolicy": "any",
+    "executionTimeout": 180
+  },
+  "versionId": "YOUR_VERSION_ID",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "YOUR_N8N_INSTANCE_ID"
+  },
+  "id": "YOUR_WORKFLOW_ID",
+  "tags": []
+}
